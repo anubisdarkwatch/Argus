@@ -396,11 +396,15 @@ def main() -> None:
     ap.add_argument("--db", default=str(Path.home() / ".ghostpager" / "deaddrop.db"))
     args = ap.parse_args()
 
-    radio = (
-        UdpVirtualRadio(slot=args.slot)
-        if args.virtual
-        else LinuxNRF24Radio(spi_bus=args.spi_bus, spi_dev=args.spi_dev, ce_gpio=args.ce_gpio)
-    )
+    if args.virtual:
+        radio = UdpVirtualRadio(slot=args.slot)
+    else:
+        try:
+            radio = LinuxNRF24Radio(spi_bus=args.spi_bus, spi_dev=args.spi_dev, ce_gpio=args.ce_gpio)
+        except Exception as exc:
+            print(f"[!] Hardware SPI ({args.spi_bus}.{args.spi_dev}) unavailable ({exc}); falling back to VIRTUAL radio mode.")
+            args.virtual = True
+            radio = UdpVirtualRadio(slot=args.slot)
     store = None if args.selftest else DeadDropStore(Path(args.db))
     node = GhostZeroNode(radio, room=args.room, node_id=args.id, callsign=args.callsign, store=store)
 

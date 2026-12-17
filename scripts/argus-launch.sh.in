@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Launcher wrapper for Argus 2.4G on CardputerZero (works from CLI and APPLaunch GUI)
+set -e
+
+VENV_BIN="@VENV_BIN@"
+CMD=("$VENV_BIN/argus" --room night-owl-42 --id 3 --callsign CP-ZERO --ce-gpio 25 "$@")
+
+# If already running inside an interactive terminal, run directly
+if [ -t 0 ] && [ -t 1 ]; then
+    exec "${CMD[@]}"
+fi
+
+# Otherwise launched from GUI / APPLaunch: open inside whichever terminal emulator is installed
+for term in foot kitty alacritty lxterminal xfce4-terminal mate-terminal sakura st xterm; do
+    if command -v "$term" >/dev/null 2>&1; then
+        case "$term" in
+            foot|alacritty|lxterminal|xfce4-terminal|mate-terminal|sakura|st|xterm)
+                exec "$term" -e "${CMD[@]}"
+                ;;
+            kitty)
+                exec "$term" "${CMD[@]}"
+                ;;
+        esac
+    fi
+done
+
+# Fallback if no graphical terminal emulator was found
+exec "${CMD[@]}"
