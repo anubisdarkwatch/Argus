@@ -1,0 +1,13 @@
+App(
+    appid="argus",
+    name="Argus 2.4G",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="ghostpager_app",
+    stack_size=6 * 1024,
+    fap_category="GPIO",
+    fap_icon="icon.png",
+    fap_description="Argus 2.4GHz RF Multi-Tool (Pager, AirBridge, PocketFax, Geiger/Fox, AirSynth, PhantomRF) for Rabbit Labs 5V nRF24",
+    fap_version="0.3",
+    fap_author="Argus",
+    fap_libs=["assets"],
+)

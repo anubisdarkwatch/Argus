@@ -1,0 +1,9 @@
+{
+  "name": "libghost",
+  "version": "0.1.0",
+  "description": "Shared GhostPager FHSS + ChaCha20/SipHash + nRF24L01+ C99 core",
+  "build": {
+    "includeDir": "include",
+    "srcDir": "src"
+  }
+}

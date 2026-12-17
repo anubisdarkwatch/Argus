@@ -1,0 +1,21 @@
+# Build outputs
+.pio/
+dist/
+build/
+*.o
+*.elf
+*.fap
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Runtime databases & OS junk
+*.db
+*.db-wal
+*.db-shm
+.DS_Store
+Thumbs.db

@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "argus-zero"
+version = "0.3.0"
+description = "Argus 2.4GHz RF Multi-Tool Linux CLI, spidev nRF24 driver, and Dead-Drop node for M5Stack CardputerZero"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.optional-dependencies]
+hardware = ["spidev>=3.6", "gpiod>=2.0", "pillow>=10.0"]
+
+[project.scripts]
+argus = "ghostpager_zero.tui:main"
+ghostpager = "ghostpager_zero.tui:main"
