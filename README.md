@@ -23,9 +23,10 @@
 
 ---
 
-## Hardware Verified
-* **Flipper Zero + Rabbit Labs v2.2 5V MiniBoard** — Plug-and-play on top 8-pin header, auto 5V OTG enable (`SPI:OK ST:0x0E`).
-* **M5Stack Cardputer ADV + Flipper-GPIO Cap + Rabbit Labs v2.2 5V MiniBoard** — Flicker-free `M5Canvas` animated Argus Eye splash + big-card Carousel Launcher + automatic `CSN` / `CE` pin detection (`CSN:G5 CE:G6`).
+## Hardware Verified (3/3 Handhelds!)
+* **Flipper Zero + Rabbit Labs v2.2 5V MiniBoard** — Plug-and-play on top 8-pin header, auto 5V OTG enable, inverted Nano Banana Argus Eye splash (`SPI:OK ST:0x0E REG:OK PWR:OK`).
+* **M5Stack Cardputer ADV + Flipper-GPIO Cap + Rabbit Labs v2.2 5V MiniBoard** — Flicker-free `M5Canvas` Nano Banana Argus Eye splash + Big-Card Carousel Launcher + automatic `CSN` / `CE` detection (`CSN:G5 CE:G6`, `SPI:OK ST=0x0E`).
+* **M5Stack Cardputer Zero (RPi CM0 Linux) + Flipper-GPIO Cap + Rabbit Labs v2.2 5V MiniBoard** — Automatic 5VOUT enable via onboard `M5IOE1` (`0x4F`) / sysfs, `/dev/spidev0.1` (`CE=GPIO22`), `APPLaunch` Argus tile (`SPI:OK ST=0x0E REG:OK PWR:OK OVERALL: PASS`).
 
 ---
 
