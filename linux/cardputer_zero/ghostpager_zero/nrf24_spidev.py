@@ -11,39 +11,57 @@ from .protocol import FRAME_SIZE, ISM_MAX_CH, ISM_MIN_CH
 
 
 def enable_cardputer_zero_5v(enable: bool = True) -> bool:
-    """Toggle M5Stack CardputerZero 5VOUT via onboard M5IOE1 expander (I2C 0x4F, PYG4_GROVE_EN = bit 3).
+    """Toggle M5Stack CardputerZero 5VOUT (EXT Pin 6 / Grove) automatically.
 
-    Uses pure Linux /dev/i2c-* ioctl (zero external dependencies); safely no-ops on other hosts.
+    Tries in order:
+      1. Linux sysfs LED/power control (/sys/class/leds/*5v*/brightness, *grove*/brightness)
+      2. Raw Linux /dev/i2c-* M5IOE1 expander (0x4F, GPIO_M_L=0x03 / GPIO_O_L=0x05 bit 3)
+    Safely no-ops on non-CardputerZero hosts.
     """
+    import glob
+
+    val_str = "1" if enable else "0"
+    for pattern in ("/sys/class/leds/*5v*/brightness", "/sys/class/leds/*grove*/brightness"):
+        for path in glob.glob(pattern):
+            try:
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(val_str)
+                time.sleep(0.05)
+                return True
+            except OSError:
+                continue
+
     try:
         import fcntl
     except ImportError:
         return False
 
     I2C_SLAVE = 0x0703
+    I2C_SLAVE_FORCE = 0x0706
     M5IOE1_ADDR = 0x4F
     REG_GPIO_M_L = 0x03
     REG_GPIO_O_L = 0x05
     BIT_5V_EN = 0x08  # bit 3 = PYG4_GROVE_EN
 
-    for bus in (1, 0):
+    for bus in (1, 0, 10, 11):
         dev = f"/dev/i2c-{bus}"
         if not os.path.exists(dev):
             continue
         fd = None
         try:
             fd = os.open(dev, os.O_RDWR)
-            fcntl.ioctl(fd, I2C_SLAVE, M5IOE1_ADDR)
-            # Read-modify-write GPIO_M_L (set bit 3 = output)
+            try:
+                fcntl.ioctl(fd, I2C_SLAVE, M5IOE1_ADDR)
+            except OSError:
+                fcntl.ioctl(fd, I2C_SLAVE_FORCE, M5IOE1_ADDR)
             os.write(fd, bytes([REG_GPIO_M_L]))
             m_val = os.read(fd, 1)[0]
             os.write(fd, bytes([REG_GPIO_M_L, m_val | BIT_5V_EN]))
-            # Read-modify-write GPIO_O_L (set/clear bit 3 = 5VOUT level)
             os.write(fd, bytes([REG_GPIO_O_L]))
             o_val = os.read(fd, 1)[0]
             new_o = (o_val | BIT_5V_EN) if enable else (o_val & (~BIT_5V_EN & 0xFF))
             os.write(fd, bytes([REG_GPIO_O_L, new_o]))
-            time.sleep(0.05)  # Allow Rabbit Labs onboard 3.3V LDO to settle
+            time.sleep(0.05)
             return True
         except OSError:
             continue
