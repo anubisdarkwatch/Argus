@@ -15,3 +15,6 @@ hardware = ["spidev>=3.6", "gpiod>=2.0", "pillow>=10.0"]
 [project.scripts]
 argus = "ghostpager_zero.tui:main"
 ghostpager = "ghostpager_zero.tui:main"
+
+[tool.setuptools.packages.find]
+include = ["ghostpager_zero*"]

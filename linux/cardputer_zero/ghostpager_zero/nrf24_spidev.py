@@ -3,10 +3,54 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import os
 import time
 from typing import List, Optional
 
 from .protocol import FRAME_SIZE, ISM_MAX_CH, ISM_MIN_CH
+
+
+def enable_cardputer_zero_5v(enable: bool = True) -> bool:
+    """Toggle M5Stack CardputerZero 5VOUT via onboard M5IOE1 expander (I2C 0x4F, PYG4_GROVE_EN = bit 3).
+
+    Uses pure Linux /dev/i2c-* ioctl (zero external dependencies); safely no-ops on other hosts.
+    """
+    try:
+        import fcntl
+    except ImportError:
+        return False
+
+    I2C_SLAVE = 0x0703
+    M5IOE1_ADDR = 0x4F
+    REG_GPIO_M_L = 0x03
+    REG_GPIO_O_L = 0x05
+    BIT_5V_EN = 0x08  # bit 3 = PYG4_GROVE_EN
+
+    for bus in (1, 0):
+        dev = f"/dev/i2c-{bus}"
+        if not os.path.exists(dev):
+            continue
+        fd = None
+        try:
+            fd = os.open(dev, os.O_RDWR)
+            fcntl.ioctl(fd, I2C_SLAVE, M5IOE1_ADDR)
+            # Read-modify-write GPIO_M_L (set bit 3 = output)
+            os.write(fd, bytes([REG_GPIO_M_L]))
+            m_val = os.read(fd, 1)[0]
+            os.write(fd, bytes([REG_GPIO_M_L, m_val | BIT_5V_EN]))
+            # Read-modify-write GPIO_O_L (set/clear bit 3 = 5VOUT level)
+            os.write(fd, bytes([REG_GPIO_O_L]))
+            o_val = os.read(fd, 1)[0]
+            new_o = (o_val | BIT_5V_EN) if enable else (o_val & (~BIT_5V_EN & 0xFF))
+            os.write(fd, bytes([REG_GPIO_O_L, new_o]))
+            time.sleep(0.05)  # Allow Rabbit Labs onboard 3.3V LDO to settle
+            return True
+        except OSError:
+            continue
+        finally:
+            if fd is not None:
+                os.close(fd)
+    return False
 
 CMD_R_REGISTER = 0x00
 CMD_W_REGISTER = 0x20
@@ -109,11 +153,18 @@ class _CEPin:
 
 
 class LinuxNRF24Radio:
-    """Real nRF24L01+ hardware backend via Linux /dev/spidevX.Y."""
+    """Real nRF24L01+ hardware backend via Linux /dev/spidevX.Y.
 
-    def __init__(self, spi_bus: int = 0, spi_dev: int = 0, ce_gpio: int = 25, spi_hz: int = 4_000_000):
+    CardputerZero Flipper-GPIO Cap defaults:
+      - SPI0_CS1 (EXT Pin 13 / GPIO 7) -> /dev/spidev0.1
+      - CE       (EXT Pin 5  / GPIO 22) -> ce_gpio=22
+      - 5VOUT    (EXT Pin 6)            -> enabled automatically via M5IOE1 (I2C 0x4F)
+    """
+
+    def __init__(self, spi_bus: int = 0, spi_dev: int = 1, ce_gpio: int = 22, spi_hz: int = 4_000_000):
         import spidev  # type: ignore
 
+        enable_cardputer_zero_5v(True)
         self.spi = spidev.SpiDev()
         self.spi.open(spi_bus, spi_dev)
         self.spi.max_speed_hz = spi_hz

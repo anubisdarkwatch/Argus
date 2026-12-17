@@ -3,7 +3,7 @@
 set -e
 
 VENV_BIN="@VENV_BIN@"
-CMD=("$VENV_BIN/argus" --room night-owl-42 --id 3 --callsign CP-ZERO --ce-gpio 25 "$@")
+CMD=("$VENV_BIN/argus" --room night-owl-42 --id 3 --callsign CP-ZERO --spi-bus 0 --spi-dev 1 --ce-gpio 22 "$@")
 
 # If already running inside an interactive terminal, run directly
 if [ -t 0 ] && [ -t 1 ]; then

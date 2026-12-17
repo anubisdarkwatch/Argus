@@ -390,8 +390,8 @@ def main() -> None:
     ap.add_argument("--virtual", action="store_true", help="Use UDP virtual 2.4GHz ether (no nRF24 hardware required)")
     ap.add_argument("--slot", type=int, default=0, help="Virtual radio slot (0..7) when using --virtual")
     ap.add_argument("--spi-bus", type=int, default=0)
-    ap.add_argument("--spi-dev", type=int, default=0)
-    ap.add_argument("--ce-gpio", type=int, default=25, help="BCM GPIO pin connected to nRF24 CE")
+    ap.add_argument("--spi-dev", type=int, default=1, help="SPI chip-select (1 = EXT Pin 13 SPI0_CS1 on CardputerZero)")
+    ap.add_argument("--ce-gpio", type=int, default=22, help="BCM GPIO pin for nRF24 CE (22 = EXT Pin 5 on CardputerZero)")
     ap.add_argument("--selftest", action="store_true", help="Run hardware self-test and exit")
     ap.add_argument("--db", default=str(Path.home() / ".ghostpager" / "deaddrop.db"))
     args = ap.parse_args()
@@ -402,9 +402,15 @@ def main() -> None:
         try:
             radio = LinuxNRF24Radio(spi_bus=args.spi_bus, spi_dev=args.spi_dev, ce_gpio=args.ce_gpio)
         except Exception as exc:
-            print(f"[!] Hardware SPI ({args.spi_bus}.{args.spi_dev}) unavailable ({exc}); falling back to VIRTUAL radio mode.")
-            args.virtual = True
-            radio = UdpVirtualRadio(slot=args.slot)
+            # Try alternate CS (spidev0.0) before falling back to virtual radio
+            try:
+                alt_dev = 0 if args.spi_dev == 1 else 1
+                radio = LinuxNRF24Radio(spi_bus=args.spi_bus, spi_dev=alt_dev, ce_gpio=args.ce_gpio)
+                args.spi_dev = alt_dev
+            except Exception:
+                print(f"[!] Hardware SPI ({args.spi_bus}.{args.spi_dev}) unavailable ({exc}); falling back to VIRTUAL radio mode.")
+                args.virtual = True
+                radio = UdpVirtualRadio(slot=args.slot)
     store = None if args.selftest else DeadDropStore(Path(args.db))
     node = GhostZeroNode(radio, room=args.room, node_id=args.id, callsign=args.callsign, store=store)
 

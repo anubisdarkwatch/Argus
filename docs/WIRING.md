@@ -48,21 +48,21 @@ After flashing, type `/test` on the Cardputer ADV keyboard to verify SPI communi
 
 ---
 
-## 4. M5Stack Cardputer Zero (Raspberry Pi CM0 — EXT 14-Pin Header)
-On the **Cardputer Zero**, enable SPI0 in Linux (`sudo raspi-config` → Interface Options → SPI → Enable, reboot so `/dev/spidev0.0` appears) and connect the 14-pin EXT bus SPI0 + 5V pins:
+## 4. M5Stack Cardputer Zero (Raspberry Pi CM0 — EXT 14-Pin Header & Flipper-GPIO Cap)
+On the **Cardputer Zero**, enable SPI0 in Linux (`sudo raspi-config` → Interface Options → SPI → Enable, reboot so `/dev/spidev0.1` appears). Your **Flipper-GPIO Cap** plugs directly onto the 14-pin EXT bus (power off before plugging/unplugging!) with these exact pin mappings:
 
-| Rabbit Labs Pin | nRF24 Signal | Cardputer Zero / RPi CM0 SPI0 | Notes |
+| Rabbit Labs Pin | nRF24 Signal | Cardputer Zero 14-Pin EXT Header | Notes |
 | :---: | :--- | :--- | :--- |
-| **1** | **5V** | **5V** | Feeds onboard 3.3V LDO |
-| **8** | **GND** | **GND** | Common ground |
-| **5** | **SCK** | **SPI0_SCLK (GPIO 11)** | `/dev/spidev0.0` clock |
-| **2** | **MOSI** | **SPI0_MOSI (GPIO 10)** | `/dev/spidev0.0` MOSI |
-| **3** | **MISO** | **SPI0_MISO (GPIO 9)** | `/dev/spidev0.0` MISO |
-| **4** | **CSN** | **SPI0_CE0 (GPIO 8)** | Managed automatically by `spidev0.0` |
-| **6** | **CE** | **Any free EXT GPIO (default `--ce-gpio 25`)** | Pass `--ce-gpio <BCM_PIN>` matching your wire |
+| **1** | **5V** | **Pin 6 (`5V OUT`)** | Auto-enabled by Argus via M5IOE1 I2C `0x4F` (`PYG4_GROVE_EN`)! |
+| **8** | **GND** | **Pin 4 (`GND`)** | Common ground |
+| **5** | **SCK** | **Pin 7 (`SPI0_CLK` / GPIO 11)** | `/dev/spidev0.1` clock |
+| **2** | **MOSI** | **Pin 9 (`SPI0_MOSI` / GPIO 10)** | `/dev/spidev0.1` MOSI |
+| **3** | **MISO** | **Pin 11 (`SPI0_MISO` / GPIO 9)** | `/dev/spidev0.1` MISO |
+| **4** | **CSN** | **Pin 13 (`SPI0_CS1` / GPIO 7)** | Managed automatically by `/dev/spidev0.1` (default!) |
+| **6** | **CE** | **Pin 5 (`GPIO 22`)** | Default `--ce-gpio 22` |
 | **7** | **IRQ** | *(Leave unconnected)* | Polled mode |
 
-Run `ghostpager --selftest --ce-gpio <BCM_PIN>` to verify SPI registers, power-up, and live ISM channel RPD activity.
+Run `argus --selftest` (defaults to `--spi-bus 0 --spi-dev 1 --ce-gpio 22` and auto-enables 5VOUT!) to light the purple LED and verify SPI + RPD activity.
 
 ---
 
