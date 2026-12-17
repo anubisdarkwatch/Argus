@@ -179,7 +179,7 @@ class LinuxNRF24Radio:
       - 5VOUT    (EXT Pin 6)            -> enabled automatically via M5IOE1 (I2C 0x4F)
     """
 
-    def __init__(self, spi_bus: int = 0, spi_dev: int = 1, ce_gpio: int = 22, spi_hz: int = 4_000_000):
+    def __init__(self, spi_bus: int = 0, spi_dev: int = 1, ce_gpio: int = 22, spi_hz: int = 1_000_000):
         import spidev  # type: ignore
 
         enable_cardputer_zero_5v(True)

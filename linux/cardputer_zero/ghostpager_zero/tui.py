@@ -369,17 +369,14 @@ ARGUS_BANNER = r"""
 """
 
 
-def run_selftest_view(node: GhostZeroNode) -> None:
+def run_selftest_view(node: GhostZeroNode, spi_label: str = "") -> None:
     rep = node.radio.self_test(node.profile.hop_table)
-    print("\n=== Argus / Rabbit Labs 5V nRF24 Self-Test ===")
-    print(f"Room       : {node.room_name}  RF_ADDR={node.profile.rf_addr.hex().upper()}")
-    print(f"SPI Alive  : {'OK' if rep.spi_alive else 'FAIL'} (STATUS=0x{rep.status_byte:02X})")
-    print(f"REG/ADDR   : {'OK' if (rep.reg_rw_ok and rep.addr_rw_ok) else 'FAIL'}")
-    print(f"PWR_UP     : {'OK' if rep.pwr_up_ok else 'FAIL'} (CONFIG=0x{rep.config_byte:02X})")
-    print(f"ISM Busy   : {rep.rpd_hits_ism}/40 sampled channels")
-    bars = " ".join(f"{ch:02d}:{'#' * hits or '.'}" for ch, hits in zip(node.profile.hop_table, rep.hop_rpd))
-    print(f"16-Hop RPD : {bars}")
-    print(f"OVERALL    : {'PASS' if rep.passed else 'FAIL (check 5V power & SPI wiring!)'}\n")
+    hdr = f"=== Argus Self-Test {spi_label} ===".strip()
+    print(hdr)
+    print(f"SPI:{'OK' if rep.spi_alive else 'FAIL'} ST=0x{rep.status_byte:02X} REG:{'OK' if (rep.reg_rw_ok and rep.addr_rw_ok) else 'FAIL'} PWR:{'OK' if rep.pwr_up_ok else 'FAIL'}")
+    print(f"Room:{node.room_name} ADDR={node.profile.rf_addr.hex().upper()} Busy:{rep.rpd_hits_ism}/40")
+    bars = "".join(f"{'#' if h else '.'}" for h in rep.hop_rpd)
+    print(f"16-Hop RPD: [{bars}]  OVERALL: {'PASS' if rep.passed else 'FAIL'}")
 
 
 def main() -> None:
@@ -415,7 +412,23 @@ def main() -> None:
     node = GhostZeroNode(radio, room=args.room, node_id=args.id, callsign=args.callsign, store=store)
 
     if args.selftest:
-        run_selftest_view(node)
+        run_selftest_view(node, f"spidev{args.spi_bus}.{args.spi_dev}" if not args.virtual else "VIRTUAL")
+        if not args.virtual and not node.radio.self_test(node.profile.hop_table).passed:
+            import glob
+            devs = sorted(glob.glob("/dev/spidev*"))
+            print(f"Found SPI devs: {devs}")
+            for dev_path in devs:
+                try:
+                    b_str, d_str = dev_path.replace("/dev/spidev", "").split(".")
+                    b, d = int(b_str), int(d_str)
+                    if b == args.spi_bus and d == args.spi_dev:
+                        continue
+                    probe_r = LinuxNRF24Radio(spi_bus=b, spi_dev=d, ce_gpio=args.ce_gpio)
+                    pr = probe_r.self_test(node.profile.hop_table)
+                    print(f"  Probe spidev{b}.{d}: ST=0x{pr.status_byte:02X} {'PASS!' if pr.passed else 'fail'}")
+                    probe_r.close()
+                except Exception as exc:
+                    print(f"  Probe {dev_path}: err={exc}")
         radio.close()
         return
 
