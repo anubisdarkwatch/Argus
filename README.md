@@ -1,8 +1,11 @@
-# Argus 2.4G
+<p align="center">
+  <img src="docs/argus_banner.png" width="820" alt="Argus 2.4G RF Multi-Tool" />
+</p>
 
-![Argus 2.4G All-Seeing Eye](docs/argus_banner.png)
-
-**Argus** is a cross-platform 2.4 GHz RF multi-tool built for the **Rabbit Labs 5V nRF24 MiniBoard** across **Flipper Zero**, **M5Stack Cardputer ADV**, and **M5Stack Cardputer Zero** — powered by one shared C99 core (`core/libghost`) and a byte-exact Python port.
+<p align="center">
+  <strong>Flipper Zero · M5Stack Cardputer ADV · M5Stack Cardputer Zero</strong><br/>
+  Built for the Rabbit Labs 5V nRF24 MiniBoard — powered by one shared C99 core (<code>core/libghost</code>) and a byte-exact Python port.
+</p>
 
 ---
 
