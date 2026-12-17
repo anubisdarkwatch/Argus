@@ -11,6 +11,7 @@
 #include "libghost/ghost_phantom.h"
 #include "flipper_hal.h"
 #include "airbridge_flipper.h"
+#include "argus_splash.h"
 
 #define GHOST_ROOM_DEFAULT "night-owl-42"
 #define GHOST_NODE_ID      1u
@@ -279,32 +280,19 @@ static void render_callback(Canvas* canvas, void* ctx) {
 
     switch(app->mode) {
         case ModeSplash: {
-            /* Argus All-Seeing Eye Splash Screen (128x64) */
-            uint32_t elapsed = app->hal.millis(app->hal.ctx) - app->splash_start_ms;
-            int gaze = (elapsed < 450u) ? -4 : ((elapsed < 900u) ? 4 : 0);
-            /* Radar corner ticks */
-            canvas_draw_line(canvas, 2, 2, 10, 2);     canvas_draw_line(canvas, 2, 2, 2, 10);
-            canvas_draw_line(canvas, 117, 2, 125, 2);  canvas_draw_line(canvas, 125, 2, 125, 10);
-            canvas_draw_line(canvas, 2, 61, 10, 61);   canvas_draw_line(canvas, 2, 53, 2, 61);
-            canvas_draw_line(canvas, 117, 61, 125, 61);canvas_draw_line(canvas, 125, 53, 125, 61);
-
-            /* Almond Eye outline centered at (64, 22) */
-            for(int x = -28; x <= 28; x++) {
-                int dy = (14 * (784 - x * x)) / 784;
-                canvas_draw_dot(canvas, (uint8_t)(64 + x), (uint8_t)(22 - dy));
-                canvas_draw_dot(canvas, (uint8_t)(64 + x), (uint8_t)(22 + dy));
-            }
-            /* Iris + scanning pupil */
-            canvas_draw_circle(canvas, 64 + gaze, 22, 8);
-            canvas_draw_disc(canvas, 64 + gaze, 22, 4);
+            /* Nano Banana 128x46 1-bit Argus Eye splash (dark background + glowing orange eye!) */
+            canvas_draw_box(canvas, 0, 0, 128, 64);
             canvas_set_color(canvas, ColorWhite);
-            canvas_draw_dot(canvas, (uint8_t)(62 + gaze), 20);
-            canvas_set_color(canvas, ColorBlack);
-
+            for(uint8_t y = 0; y < ARGUS_EYE_H; y++) {
+                for(uint8_t x = 0; x < ARGUS_EYE_W; x++) {
+                    if(k_argus_eye_128x46[(size_t)y * 16u + (x >> 3)] & (uint8_t)(0x80u >> (x & 7u))) {
+                        canvas_draw_dot(canvas, x, y);
+                    }
+                }
+            }
             canvas_set_font(canvas, FontPrimary);
-            canvas_draw_str_aligned(canvas, 64, 48, AlignCenter, AlignBottom, "ARGUS");
-            canvas_set_font(canvas, FontSecondary);
-            canvas_draw_str_aligned(canvas, 64, 59, AlignCenter, AlignBottom, "2.4 GHz RF MULTI-TOOL");
+            canvas_draw_str_aligned(canvas, 64, 60, AlignCenter, AlignBottom, "ARGUS 2.4G");
+            canvas_set_color(canvas, ColorBlack);
             break;
         }
 

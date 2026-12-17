@@ -1,12 +1,6 @@
 # Argus 2.4G
 
-```text
-       .---------.
-    .-'   .---.   '-.       A R G U S   2 . 4 G
-  .'    .' (O) '.    '.     All-in-One 2.4 GHz RF Multi-Tool
-    '-._  '---'  _.-'       Flipper Zero · Cardputer ADV · Cardputer Zero
-         '-----'
-```
+![Argus 2.4G All-Seeing Eye](docs/argus_banner.png)
 
 **Argus** is a cross-platform 2.4 GHz RF multi-tool built for the **Rabbit Labs 5V nRF24 MiniBoard** across **Flipper Zero**, **M5Stack Cardputer ADV**, and **M5Stack Cardputer Zero** — powered by one shared C99 core (`core/libghost`) and a byte-exact Python port.
 
@@ -51,7 +45,7 @@ pio run -t upload
 ### 3. M5Stack Cardputer Zero (Raspberry Pi CM0 Linux)
 Clone directly on the Cardputer Zero and run the installer:
 ```bash
-git clone <YOUR_ARGUS_REPO_URL>
+git clone https://github.com/anubisdarkwatch/Argus.git
 cd Argus
 bash scripts/install_zero.sh
 source linux/cardputer_zero/.venv/bin/activate

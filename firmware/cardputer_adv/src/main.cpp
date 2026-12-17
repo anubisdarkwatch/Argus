@@ -3,6 +3,7 @@
 #include <ghost_node.h>
 #include <ghost_phantom.h>
 #include "cardputer_hal.h"
+#include "argus_splash.h"
 
 #include <cmath>
 #include <string>
@@ -31,13 +32,13 @@ struct CarouselItem {
 };
 
 static const CarouselItem k_carousel[] = {
-    { MODE_PAGER,     "Pager",       "FHSS Chat / Voice / DD",  TFT_CYAN    },
-    { MODE_AIRBRIDGE, "AirBridge",   "Turret + IMU Air-Mouse",  TFT_ORANGE  },
-    { MODE_FAX,       "Pocket Fax",  "128x64 Art + StreetPass", TFT_MAGENTA },
-    { MODE_GEIGER,    "RF Geiger",   "2.4G Radar & Foxhunt",    TFT_GREEN   },
-    { MODE_SYNTH,     "AirSynth",    "QWERTY + IMU Jam Rig",    TFT_YELLOW  },
-    { MODE_PHANTOM,   "Phantom RF",  "Bulbs / Drone / Sniffer", 0xF81F      },
-    { MODE_SELFTEST,  "HW Test",     "5V nRF24 Probe & RPD",    0x7BEF      },
+    { MODE_PAGER,     "Pager",      "FHSS Chat & Voice",  TFT_CYAN    },
+    { MODE_AIRBRIDGE, "AirBridge",  "Turret & AirMouse",  TFT_ORANGE  },
+    { MODE_FAX,       "Pocket Fax", "128x64 Fax & Art",   TFT_MAGENTA },
+    { MODE_GEIGER,    "RF Geiger",  "2.4G Radar & Fox",   TFT_GREEN   },
+    { MODE_SYNTH,     "AirSynth",   "QWERTY Jam Synth",   TFT_YELLOW  },
+    { MODE_PHANTOM,   "Phantom RF", "Bulbs & Drones",     0xF81F      },
+    { MODE_SELFTEST,  "HW Test",    "5V nRF24 Probe",     0x7BEF      },
 };
 static const int k_carousel_count = (int)(sizeof(k_carousel) / sizeof(k_carousel[0]));
 
@@ -318,74 +319,49 @@ static void draw_carousel_icon(M5Canvas& d, SuiteMode mode, int cx, int cy, uint
 /* ==================== UI Drawing (240x135 Double-Buffered) ==================== */
 
 static void play_argus_splash() {
-    /* Animated Argus All-Seeing Eye splash screen (~1.6s, skip on any keypress) */
+    /* Nano Banana Argus Eye RGB565 splash with vertical reveal + chime (~2.0s, skip on keypress) */
     static const uint16_t chime_hz[3] = { 523, 659, 1047 };
-    const uint32_t total_frames = 28;
-    for(uint32_t f = 0; f < total_frames; f++) {
+    auto& d = s_canvas;
+
+    for(int f = 0; f < 30; f++) {
         M5Cardputer.update();
-        if(f > 4 && M5Cardputer.Keyboard.isPressed()) break;
+        if(f > 5 && M5Cardputer.Keyboard.isPressed()) break;
 
         if(f == 2)  M5Cardputer.Speaker.tone(chime_hz[0], 55);
         if(f == 7)  M5Cardputer.Speaker.tone(chime_hz[1], 55);
         if(f == 12) M5Cardputer.Speaker.tone(chime_hz[2], 95);
 
-        auto& d = s_canvas;
-        d.fillScreen(0x0804); /* Deep obsidian-violet */
+        d.fillScreen(0x0000);
 
-        /* Expanding subtle radar rings centered on the Eye (120, 48) */
-        int r1 = (int)((f * 4) % 95) + 18;
-        int r2 = (int)(((f * 4) + 48) % 95) + 18;
-        d.drawCircle(120, 48, r1, 0x3010);
-        d.drawCircle(120, 48, r2, 0x2008);
+        /* Smooth vertical iris-reveal clip on the first 10 frames, then full crisp image */
+        int reveal_h = (f < 10) ? ((f + 1) * 14) : ARGUS_SPLASH_H;
+        if(reveal_h > ARGUS_SPLASH_H) reveal_h = ARGUS_SPLASH_H;
+        int cy_top = (ARGUS_SPLASH_H - reveal_h) / 2;
+        d.setClipRect(0, cy_top, ARGUS_SPLASH_W, reveal_h);
+        d.pushImage(0, 0, ARGUS_SPLASH_W, ARGUS_SPLASH_H, (const lgfx::rgb565_t*)k_argus_splash_240x135);
+        d.clearClipRect();
 
-        /* Corner tactical reticles */
-        d.drawFastHLine(8, 8, 14, TFT_CYAN);     d.drawFastVLine(8, 8, 14, TFT_CYAN);
-        d.drawFastHLine(218, 8, 14, TFT_CYAN);   d.drawFastVLine(231, 8, 14, TFT_CYAN);
-        d.drawFastHLine(8, 126, 14, TFT_CYAN);   d.drawFastVLine(8, 113, 14, TFT_CYAN);
-        d.drawFastHLine(218, 126, 14, TFT_CYAN); d.drawFastVLine(231, 113, 14, TFT_CYAN);
+        /* Subtle tactical corner reticles */
+        d.drawFastHLine(6, 6, 12, TFT_CYAN);     d.drawFastVLine(6, 6, 12, TFT_CYAN);
+        d.drawFastHLine(222, 6, 12, TFT_CYAN);   d.drawFastVLine(233, 6, 12, TFT_CYAN);
+        d.drawFastHLine(6, 128, 12, TFT_CYAN);   d.drawFastVLine(6, 117, 12, TFT_CYAN);
+        d.drawFastHLine(222, 128, 12, TFT_CYAN); d.drawFastVLine(233, 117, 12, TFT_CYAN);
 
-        /* Eye eyelid opening animation (frames 0..8) */
-        float open_t = (f < 8) ? ((float)(f + 1) / 8.0f) : 1.0f;
-        int ry = (int)(22.0f * open_t);
-        if(ry < 2) ry = 2;
+        /* Crisp ARGUS typography in lower obsidian band */
+        if(f >= 6) {
+            d.setTextDatum(top_center);
+            d.setFont(&fonts::FreeSansBold12pt7b);
+            d.setTextColor(TFT_WHITE);
+            d.drawString("A R G U S", 120, 96);
 
-        /* Glowing almond All-Seeing Eye outline */
-        for(int x = -48; x <= 48; x++) {
-            float nx = (float)x / 48.0f;
-            int dy = (int)((1.0f - nx * nx) * (float)ry);
-            d.drawPixel(120 + x, 48 - dy, TFT_CYAN);
-            d.drawPixel(120 + x, 48 - dy + 1, 0x05BF);
-            d.drawPixel(120 + x, 48 + dy, TFT_CYAN);
-            d.drawPixel(120 + x, 48 + dy - 1, 0x05BF);
+            d.setFont(&fonts::Font0);
+            d.setTextColor(TFT_CYAN);
+            d.drawString("2.4 GHz RF MULTI-TOOL", 120, 120);
+            d.setTextDatum(top_left);
         }
-
-        /* Scanning neon-purple iris & dark pupil (glances left -> right -> center) */
-        int gaze_x = 0;
-        if(f >= 8 && f < 14)       gaze_x = -(int)(14 - f) * 2;
-        else if(f >= 14 && f < 20) gaze_x = (int)(f - 14) * 2;
-        else if(f >= 20 && f < 25) gaze_x = (int)(25 - f) * 2;
-
-        int iris_r = (ry < 14) ? ry : 14;
-        if(iris_r >= 4) {
-            d.fillCircle(120 + gaze_x, 48, iris_r, 0x781F);     /* Rabbit-Labs purple iris */
-            d.drawCircle(120 + gaze_x, 48, iris_r, TFT_MAGENTA);
-            d.fillCircle(120 + gaze_x, 48, iris_r / 2, TFT_BLACK);
-            d.fillCircle(120 + gaze_x - 3, 45, 2, TFT_WHITE);   /* Eye glint */
-        }
-
-        /* Bold ARGUS title & subtitle */
-        d.setTextDatum(top_center);
-        d.setFont(&fonts::Font4);
-        d.setTextColor(TFT_WHITE, 0x0804);
-        d.drawString("ARGUS", 120, 78);
-
-        d.setFont(&fonts::Font2);
-        d.setTextColor(TFT_CYAN, 0x0804);
-        d.drawString("2.4 GHz RF MULTI-TOOL", 120, 106);
-        d.setTextDatum(top_left);
 
         d.pushSprite(0, 0);
-        delay(55);
+        delay(60);
     }
 }
 
@@ -415,32 +391,45 @@ static void draw_ui() {
             draw_topbar(d, "ARGUS", idx_str);
 
             /* Left & Right peek arrows */
-            d.fillTriangle(5, 68, 16, 58, 16, 78, item.accent);
-            d.fillTriangle(235, 68, 224, 58, 224, 78, item.accent);
+            d.fillTriangle(4, 67, 14, 58, 14, 76, item.accent);
+            d.fillTriangle(236, 67, 226, 58, 226, 76, item.accent);
 
-            /* Center Hero Card */
-            d.fillRoundRect(22, 26, 196, 86, 10, 0x1082);
-            d.drawRoundRect(22, 26, 196, 86, 10, item.accent);
-            d.drawRoundRect(23, 27, 194, 84, 9,  item.accent);
+            /* Center Hero Card (x=20..220, w=200, h=86) */
+            d.fillRoundRect(20, 25, 200, 86, 10, 0x1082);
+            d.drawRoundRect(20, 25, 200, 86, 10, item.accent);
+            d.drawRoundRect(21, 26, 198, 84, 9,  item.accent);
 
-            /* Icon on left of card */
-            draw_carousel_icon(d, item.mode, 52, 62, item.accent);
+            /* Icon on left of card (cx=46, cy=58) */
+            draw_carousel_icon(d, item.mode, 46, 58, item.accent);
 
-            /* Big crisp title (Font4 = 26px tall!) + clear subtitle (Font2 = 16px) */
-            d.setFont(&fonts::Font4);
+            /* Strictly clipped right text column (x=72..214 -> 142px wide, zero overflow!) */
+            d.setClipRect(72, 28, 142, 62);
+            d.setFont(&fonts::FreeSansBold12pt7b);
+            if(d.textWidth(item.title) > 138) {
+                d.setFont(&fonts::FreeSansBold9pt7b);
+            }
             d.setTextColor(TFT_WHITE, 0x1082);
-            d.setCursor(80, 38);
+            d.setCursor(74, 37);
             d.print(item.title);
 
             d.setFont(&fonts::Font2);
+            if(d.textWidth(item.subtitle) > 138) {
+                d.setFont(&fonts::Font0);
+            }
             d.setTextColor(item.accent, 0x1082);
-            d.setCursor(80, 68);
+            d.setCursor(74, 66);
             d.print(item.subtitle);
+            d.clearClipRect();
 
+            /* Clean centered card footer inside card bounds */
+            d.drawFastHLine(30, 88, 180, 0x3186);
             d.setFont(&fonts::Font0);
             d.setTextColor(TFT_LIGHTGREY, 0x1082);
-            d.setCursor(32, 97);
-            d.printf("Room: %.14s   [Enter] Open", s_room.c_str());
+            d.setTextDatum(top_center);
+            char foot[40];
+            snprintf(foot, sizeof(foot), "%.12s | [Enter] Open", s_room.c_str());
+            d.drawString(foot, 120, 95);
+            d.setTextDatum(top_left);
 
             /* Bottom pagination dots */
             int dots_w = (k_carousel_count - 1) * 16;
