@@ -40,15 +40,18 @@ sed "s|@VENV_BIN@|$VENV_DIR/bin|g" "$REPO_DIR/scripts/argus-launch.sh.in" > "$TM
 sudo install -m 0755 "$TMP_LAUNCH" /usr/local/bin/argus-launch
 rm -f "$TMP_LAUNCH"
 
-# 3) Install Argus Eye icon across all standard Linux + APPLaunch icon themes
+# 3) Install Argus Eye icon into APPLaunch's exact image dir (/usr/share/APPLaunch/share/images/argus.png) + standard icon paths
 sudo mkdir -p /usr/share/pixmaps /usr/share/icons/hicolor/128x128/apps /usr/share/icons/hicolor/64x64/apps
 sudo install -m 0644 "$ICON_128" /usr/share/pixmaps/argus.png
 sudo install -m 0644 "$ICON_128" /usr/share/icons/hicolor/128x128/apps/argus.png
 sudo install -m 0644 "$ICON_64"  /usr/share/icons/hicolor/64x64/apps/argus.png
 
+ICON_DESKTOP="/usr/share/pixmaps/argus.png"
 if [ -d /usr/share/APPLaunch ]; then
-    sudo mkdir -p /usr/share/APPLaunch/icons
+    sudo mkdir -p /usr/share/APPLaunch/share/images /usr/share/APPLaunch/icons
+    sudo install -m 0644 "$ICON_64" /usr/share/APPLaunch/share/images/argus.png
     sudo install -m 0644 "$ICON_64" /usr/share/APPLaunch/icons/argus.png
+    ICON_DESKTOP="/usr/share/APPLaunch/share/images/argus.png"
 fi
 if command -v gtk-update-icon-cache >/dev/null 2>&1; then
     sudo gtk-update-icon-cache -f /usr/share/icons/hicolor || true
@@ -56,14 +59,14 @@ fi
 
 # 4) Register .desktop entry (Terminal=false -> launches 320x170 Splash + Carousel GUI directly!)
 TMP_DESKTOP="$(mktemp)"
-cat > "$TMP_DESKTOP" <<'EOF'
+cat > "$TMP_DESKTOP" <<EOF
 [Desktop Entry]
 Type=Application
 Version=1.0
 Name=Argus 2.4G
-Comment=2.4 GHz RF Multi-Tool (Pager, AirBridge, PocketFax, Geiger, AirSynth)
+Comment=Dual-Band 2.4GHz + Sub-GHz RF Multi-Tool
 Exec=/usr/local/bin/argus-launch
-Icon=argus
+Icon=$ICON_DESKTOP
 Terminal=false
 Categories=Utility;Network;
 StartupNotify=false

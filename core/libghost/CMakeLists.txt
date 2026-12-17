@@ -8,6 +8,7 @@ add_library(ghost STATIC
     src/ghost_crypto.c
     src/ghost_protocol.c
     src/ghost_nrf24.c
+    src/ghost_cc1101.c
     src/ghost_suite.c
     src/ghost_phantom.c
     src/ghost_node.c

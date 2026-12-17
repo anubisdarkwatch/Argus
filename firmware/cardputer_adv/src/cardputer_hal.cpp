@@ -7,6 +7,7 @@ static SPISettings s_nrf_settings(4000000, MSBFIRST, SPI_MODE0);
 
 static int s_pin_csn = GHOST_NRF_CSN;
 static int s_pin_ce  = GHOST_NRF_CE;
+static int s_pin_cc_cs = -1;
 
 /* Candidate free GPIOs on Cardputer ADV 14-pin EXT header (CS=5, BUSY=6, INT=4, RST=3, TX=13, RX=15) */
 static const int k_ext_gpios[] = { 5, 6, 4, 3, 13, 15 };
@@ -14,6 +15,7 @@ static const int k_ext_count   = (int)(sizeof(k_ext_gpios) / sizeof(k_ext_gpios[
 
 int cardputer_hal_get_csn(void) { return s_pin_csn; }
 int cardputer_hal_get_ce(void)  { return s_pin_ce; }
+int cardputer_cc1101_get_cs(void) { return s_pin_cc_cs; }
 
 static void cp_spi_xfer_pin(int csn_pin, const uint8_t* tx, uint8_t* rx, size_t len) {
     s_nrf_spi.beginTransaction(s_nrf_settings);
@@ -136,6 +138,43 @@ bool cardputer_hal_autodetect(void) {
         }
     }
     return true;
+}
+
+static void cc_spi_xfer(void* ctx, const uint8_t* tx, uint8_t* rx, size_t len) {
+    (void)ctx;
+    if(s_pin_cc_cs < 0) return;
+    cp_spi_xfer_pin(s_pin_cc_cs, tx, rx, len);
+}
+
+bool cardputer_cc1101_autodetect(ghost_cc1101_hal_t* out_hal, bool nrf24_present) {
+    s_pin_cc_cs = -1;
+    out_hal->spi_xfer = cc_spi_xfer;
+    out_hal->delay_us = cp_delay_us;
+    out_hal->millis   = cp_millis;
+    out_hal->ctx      = nullptr;
+
+    /* Ensure SD CS (12) and active nRF24 CSN stay deselected */
+    pinMode(12, OUTPUT);
+    digitalWrite(12, HIGH);
+    if(nrf24_present) {
+        digitalWrite(s_pin_csn, HIGH);
+    }
+
+    for(int i = 0; i < k_ext_count; i++) {
+        int cand = k_ext_gpios[i];
+        if(nrf24_present && (cand == s_pin_csn || cand == s_pin_ce)) continue;
+        pinMode(cand, OUTPUT);
+        digitalWrite(cand, HIGH);
+        s_pin_cc_cs = cand;
+
+        ghost_cc1101_t probe_dev;
+        ghost_cc1101_bind(&probe_dev, out_hal);
+        if(ghost_cc1101_probe(&probe_dev)) {
+            return true;
+        }
+    }
+    s_pin_cc_cs = -1;
+    return false;
 }
 
 void cardputer_hal_init(ghost_nrf24_hal_t* out_hal) {

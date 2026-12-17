@@ -24,6 +24,7 @@ import threading
 import time
 from typing import List, Optional, Tuple
 
+from .cc1101_spidev import LinuxCC1101Radio, SUBGHZ_BANDS, autodetect_cc1101
 from .deaddrop import DeadDropStore
 from .nrf24_spidev import LinuxNRF24Radio
 from .protocol import (
@@ -76,6 +77,7 @@ CAROUSEL = [
     ("synth", "AirSynth", "QWERTY Jam Synth", C_YELLOW),
     ("phantom", "Phantom RF", "2.4G Gadget Lab", C_PURPLE),
     ("selftest", "HW Test", "5V nRF24 Probe", (180, 200, 220)),
+    ("subghz", "Sub-GHz", "CC1101 315-915M", (0, 210, 255)),
 ]
 
 
@@ -150,6 +152,15 @@ def draw_icon(surf, mode: str, cx: int, cy: int, col: Tuple[int, int, int]) -> N
         for dx, dy in ((-14, -12), (14, -12), (-14, 12), (14, 12)):
             pygame.draw.circle(surf, col, (cx + dx, cy + dy), 6, 2)
         pygame.draw.rect(surf, col, (cx - 5, cy - 5, 10, 10))
+    elif mode == "subghz":
+        pygame.draw.line(surf, col, (cx, cy - 17), (cx, cy + 17), 2)
+        pygame.draw.line(surf, col, (cx - 12, cy + 17), (cx, cy - 2), 2)
+        pygame.draw.line(surf, col, (cx + 12, cy + 17), (cx, cy - 2), 2)
+        pygame.draw.circle(surf, col, (cx, cy - 17), 3)
+        for r in (10, 18):
+            rect = pygame.Rect(cx - r, cy - 17 - r, r * 2, r * 2)
+            pygame.draw.arc(surf, col, rect, math.radians(-30), math.radians(30), 2)
+            pygame.draw.arc(surf, col, rect, math.radians(150), math.radians(210), 2)
     else:
         pygame.draw.rect(surf, col, (cx - 13, cy - 13, 26, 26), 2)
         for off in (-7, 0, 7):
@@ -272,6 +283,18 @@ def run_gui(args: argparse.Namespace) -> None:
     node = GhostZeroNode(radio, room=args.room, node_id=args.id, callsign=args.callsign, store=store, on_log=on_log)
     node.fax_fb = fax_ghost_stamp()
 
+    # Auto-detect optional CC1101 Sub-GHz board sharing the SPI bus
+    cc_radio: Optional[LinuxCC1101Radio] = None
+    if not args.virtual:
+        cc_radio = autodetect_cc1101(exclude_dev=(args.spi_bus, args.spi_dev))
+        if cc_radio is not None:
+            sw = (node.profile.rf_addr[0] << 8) | node.profile.rf_addr[1]
+            cc_radio.init(band_idx=1, sync_word=sw)
+    sub_band_idx = 1
+    sub_scan = None
+    last_sub_t = 0.0
+    sub_status = "Ready"
+
     stop_ev = threading.Event()
 
     def rx_worker() -> None:
@@ -314,6 +337,10 @@ def run_gui(args: argparse.Namespace) -> None:
     try:
         while running:
             now = time.monotonic()
+
+            if active_mode == "subghz" and cc_radio is not None and (now - last_sub_t) >= 0.30:
+                last_sub_t = now
+                sub_scan = cc_radio.scan_band(sub_band_idx)
 
             if active_mode == "geiger":
                 node.poll()
@@ -375,7 +402,7 @@ def run_gui(args: argparse.Namespace) -> None:
                     elif k in (pygame.K_RETURN, pygame.K_SPACE):
                         enter_tool(CAROUSEL[menu_idx][0])
                         tone.play(1320, 20, 0.18)
-                    elif ch in "1234567":
+                    elif ch in "12345678":
                         menu_idx = int(ch) - 1
                         enter_tool(CAROUSEL[menu_idx][0])
                 elif active_mode == "pager":
@@ -455,6 +482,25 @@ def run_gui(args: argparse.Namespace) -> None:
                         tone.play(midi_to_hz(n), 80, 0.25)
                         node.send_synth(SynthEvent(SYNTH_NOTE_ON, 0, n, 110, 80))
                         synth_last = f"TX Note {n} ({midi_to_hz(n)}Hz)"
+                elif active_mode == "subghz":
+                    if k == pygame.K_RETURN:
+                        if cc_radio is not None:
+                            cc_radio.close()
+                        cc_radio = autodetect_cc1101(exclude_dev=(args.spi_bus, args.spi_dev))
+                        if cc_radio is not None:
+                            sw = (node.profile.rf_addr[0] << 8) | node.profile.rf_addr[1]
+                            cc_radio.init(band_idx=sub_band_idx, sync_word=sw)
+                    elif ch == "b" and cc_radio is not None:
+                        sub_band_idx = (sub_band_idx + 1) % len(SUBGHZ_BANDS)
+                        cc_radio.set_freq_hz(SUBGHZ_BANDS[sub_band_idx][1])
+                        last_sub_t = 0.0
+                    elif ch == "p" and cc_radio is not None:
+                        from .protocol import FLAG_BROADCAST, GhostFrame, MSG_CHAT, PROTO_VERSION, frame_seal
+                        f = GhostFrame(PROTO_VERSION, FLAG_BROADCAST, MSG_CHAT, 0, node.node_id, ADDR_BROADCAST, node.next_seq, b"ARGUS-SUBG")
+                        node.next_seq += 1
+                        ok = cc_radio.tx_frame(frame_seal(node.profile, f))
+                        sub_status = "SubG TX OK!" if ok else "SubG TX ERR"
+                        tone.play(1480 if ok else 320, 45)
                 elif active_mode == "selftest":
                     if k == pygame.K_RETURN:
                         selftest_rep = node.radio.self_test(node.profile.hop_table)
@@ -558,6 +604,26 @@ def run_gui(args: argparse.Namespace) -> None:
                 screen.blit(f_sm.render("scripting & Dead-Drop SQLite inspection.", True, C_WHITE), (10, 86))
                 screen.blit(f_sm.render(f"Active RF_ADDR: {node.profile.rf_addr.hex().upper()}", True, C_CYAN), (10, 120))
 
+            elif active_mode == "subghz":
+                draw_topbar("SUB-GHZ", "Esc:Menu")
+                if cc_radio is None:
+                    screen.blit(f_med.render("CC1101: Not Detected", True, C_YELLOW), (12, 36))
+                    screen.blit(f_sm.render("Plug CC1101 on SPI + free CS pin,", True, C_WHITE), (12, 66))
+                    screen.blit(f_sm.render("then press [Enter] to auto-probe.", True, C_WHITE), (12, 86))
+                    screen.blit(f_sm.render("[Enter] Re-probe        [Esc] Carousel", True, C_CYAN), (12, 138))
+                else:
+                    bname = SUBGHZ_BANDS[sub_band_idx][0]
+                    pk_dbm = sub_scan.peak_dbm if sub_scan else -110
+                    pk_mhz = (sub_scan.peak_hz / 1e6) if sub_scan else (SUBGHZ_BANDS[sub_band_idx][1] / 1e6)
+                    screen.blit(f_med.render(f"{bname} spidev{cc_radio.spi_bus}.{cc_radio.spi_dev} Pk:{pk_dbm}dBm", True, C_GREEN), (10, 28))
+                    if sub_scan:
+                        for i, dbm in enumerate(sub_scan.bin_dbm[:16]):
+                            bh = max(4, min(68, int((dbm + 115) * 68 / 90)))
+                            col = C_RED if dbm > -55 else (C_YELLOW if dbm > -80 else C_CYAN)
+                            pygame.draw.rect(screen, col, (12 + i * 19, 124 - bh, 14, bh))
+                    screen.blit(f_sm.render(f"Peak:{pk_mhz:.2f}MHz  {sub_status}", True, C_WHITE), (12, 130))
+                    screen.blit(f_sm.render("[b]Band  [p]Beacon TX  [Esc] Carousel", True, C_GREY), (12, 148))
+
             elif active_mode == "selftest":
                 draw_topbar("HW SELF-TEST", "Esc:Menu")
                 if selftest_rep is not None:
@@ -585,6 +651,8 @@ def run_gui(args: argparse.Namespace) -> None:
     finally:
         stop_ev.set()
         worker.join(timeout=0.5)
+        if cc_radio is not None:
+            cc_radio.close()
         radio.close()
         store.close()
         pygame.quit()

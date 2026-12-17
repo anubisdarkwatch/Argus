@@ -2,6 +2,7 @@
 #define CARDPUTER_HAL_H
 
 #include <ghost_nrf24.h>
+#include <ghost_cc1101.h>
 #include <stdint.h>
 #include <stdbool.h>
 
@@ -32,5 +33,9 @@ bool cardputer_hal_autodetect(void);
 
 int cardputer_hal_get_csn(void);
 int cardputer_hal_get_ce(void);
+
+/* Auto-detect an optional TI CC1101 Sub-GHz module sharing the EXT SPI bus */
+bool cardputer_cc1101_autodetect(ghost_cc1101_hal_t* out_hal, bool nrf24_present);
+int cardputer_cc1101_get_cs(void);
 
 #endif /* CARDPUTER_HAL_H */

@@ -22,6 +22,7 @@ enum SuiteMode {
     MODE_SYNTH,
     MODE_PHANTOM,
     MODE_SELFTEST,
+    MODE_SUBGHZ,
 };
 
 struct CarouselItem {
@@ -39,6 +40,7 @@ static const CarouselItem k_carousel[] = {
     { MODE_SYNTH,     "AirSynth",   "QWERTY Jam Synth",   TFT_YELLOW  },
     { MODE_PHANTOM,   "Phantom RF", "Bulbs & Drones",     0xF81F      },
     { MODE_SELFTEST,  "HW Test",    "5V nRF24 Probe",     0x7BEF      },
+    { MODE_SUBGHZ,    "Sub-GHz",    "CC1101 315-915M",    0x07FF      },
 };
 static const int k_carousel_count = (int)(sizeof(k_carousel) / sizeof(k_carousel[0]));
 
@@ -102,6 +104,15 @@ static uint32_t s_sniffer_hits = 0;
 static ghost_hw_selftest_t s_selftest;
 static uint8_t s_hop_rpd[GHOST_HOP_COUNT] = {};
 
+/* 8. Optional CC1101 Sub-GHz Add-On */
+static ghost_cc1101_hal_t s_cc_hal;
+static ghost_cc1101_t s_cc;
+static bool s_cc_ok = false;
+static ghost_subghz_band_t s_sub_band = GHOST_SUB_433;
+static ghost_subghz_scan_t s_sub_scan = {};
+static uint32_t s_last_sub_ms = 0;
+static std::string s_sub_status = "Ready";
+
 static uint32_t s_last_redraw_ms = 0;
 static bool s_dirty = true;
 
@@ -136,6 +147,13 @@ static void enter_mode(SuiteMode m) {
         if(s_phantom_sub == 2) {
             ghost_phantom_sniffer_enter(&s_node.radio, s_sniffer_ch, GHOST_RATE_1MBPS, false);
         }
+    } else if(m == MODE_SUBGHZ) {
+        if(!s_cc_ok && cardputer_cc1101_autodetect(&s_cc_hal, s_radio_ok)) {
+            ghost_cc1101_bind(&s_cc, &s_cc_hal);
+            uint16_t sw = (uint16_t)(((uint16_t)s_node.room.rf_addr[0] << 8) | s_node.room.rf_addr[1]);
+            s_cc_ok = ghost_cc1101_init(&s_cc, s_sub_band, sw);
+        }
+        s_last_sub_ms = 0;
     } else if(m == MODE_SELFTEST) {
         cardputer_hal_autodetect();
         bool ok = ghost_nrf24_self_test(&s_node.radio, &s_selftest);
@@ -301,6 +319,16 @@ static void draw_carousel_icon(M5Canvas& d, SuiteMode mode, int cx, int cy, uint
             d.drawCircle(cx - 12, cy + 10, 5, col);
             d.drawCircle(cx + 12, cy + 10, 5, col);
             d.fillRect(cx - 4, cy - 4, 9, 9, col);
+            break;
+        case MODE_SUBGHZ: /* Radio tower + Sub-GHz waves */
+            d.drawLine(cx, cy - 15, cx, cy + 15, col);
+            d.drawLine(cx - 10, cy + 15, cx, cy - 2, col);
+            d.drawLine(cx + 10, cy + 15, cx, cy - 2, col);
+            d.fillCircle(cx, cy - 15, 3, col);
+            d.drawArc(cx, cy - 15, 9,  8,  150, 210, col);
+            d.drawArc(cx, cy - 15, 9,  8,  330, 390, col);
+            d.drawArc(cx, cy - 15, 16, 15, 150, 210, col);
+            d.drawArc(cx, cy - 15, 16, 15, 330, 390, col);
             break;
         default: /* Microchip / self-test */
             d.drawRect(cx - 11, cy - 11, 22, 22, col);
@@ -556,6 +584,40 @@ static void draw_ui() {
             }
             break;
 
+        case MODE_SUBGHZ:
+            draw_topbar(d, "SUB-GHZ", "[`]Menu");
+            d.setFont(&fonts::Font2);
+            if(!s_cc_ok) {
+                d.setTextColor(TFT_YELLOW, TFT_BLACK);
+                d.setCursor(6, 28); d.print("CC1101: Not Detected");
+                d.setTextColor(TFT_WHITE, TFT_BLACK);
+                d.setCursor(6, 52); d.print("Add CC1101 on EXT SPI");
+                d.setCursor(6, 72); d.print("+ any free CS GPIO.");
+                d.setTextColor(TFT_CYAN, TFT_BLACK);
+                d.setCursor(6, 106); d.print("[Enter] Re-probe Bus");
+            } else {
+                d.setTextColor(TFT_GREEN, TFT_BLACK);
+                d.setCursor(6, 23);
+                d.printf("%s CS:G%d Pk:%ddBm",
+                    ghost_cc1101_band_name(s_sub_band),
+                    cardputer_cc1101_get_cs(),
+                    (int)s_sub_scan.peak_dbm);
+                for(int i = 0; i < 16; i++) {
+                    int x = 8 + i * 14;
+                    int norm = (int)s_sub_scan.bin_dbm[i] + 115;
+                    if(norm < 2) norm = 2;
+                    int h = (norm * 54) / 90;
+                    if(h > 54) h = 54;
+                    uint16_t col = (s_sub_scan.bin_dbm[i] > -55) ? TFT_RED : ((s_sub_scan.bin_dbm[i] > -80) ? TFT_YELLOW : TFT_CYAN);
+                    d.fillRect(x, 102 - h, 10, h, col);
+                }
+                d.setFont(&fonts::Font0);
+                d.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
+                d.setCursor(6, 108); d.printf("Peak:%.2fMHz  %.14s", (double)s_sub_scan.peak_hz / 1e6, s_sub_status.c_str());
+                d.setCursor(6, 121); d.print("[b]Band  [p]Beacon TX  [`]Menu");
+            }
+            break;
+
         case MODE_SELFTEST:
             draw_topbar(d, "HW-TEST", "[`]Menu");
             d.setFont(&fonts::Font2);
@@ -700,12 +762,26 @@ void setup() {
 
     push_log("Ready (/help)", TFT_YELLOW);
     if(!s_radio_ok) push_log("nRF24 not found -> HW Test", TFT_RED);
+
+    /* Auto-detect optional CC1101 Sub-GHz add-on sharing EXT SPI */
+    if(cardputer_cc1101_autodetect(&s_cc_hal, s_radio_ok)) {
+        ghost_cc1101_bind(&s_cc, &s_cc_hal);
+        uint16_t sw = (uint16_t)(((uint16_t)s_node.room.rf_addr[0] << 8) | s_node.room.rf_addr[1]);
+        s_cc_ok = ghost_cc1101_init(&s_cc, s_sub_band, sw);
+        if(s_cc_ok) push_log("CC1101 Sub-GHz ready!", TFT_CYAN);
+    }
     s_dirty = true;
 }
 
 void loop() {
     M5Cardputer.update();
     uint32_t now = (uint32_t)millis();
+
+    if(s_mode == MODE_SUBGHZ && s_cc_ok && (now - s_last_sub_ms) >= 260u) {
+        s_last_sub_ms = now;
+        ghost_cc1101_scan_band(&s_cc, s_sub_band, &s_sub_scan);
+        s_dirty = true;
+    }
 
     if(s_radio_ok) {
         if(s_mode == MODE_PHANTOM && s_phantom_sub == 2) {
@@ -796,7 +872,7 @@ void loop() {
                     s_dirty = true;
                 } else if(k == ' ') {
                     enter_mode(k_carousel[s_menu_idx].mode);
-                } else if(k >= '1' && k <= '7') {
+                } else if(k >= '1' && k <= '8') {
                     s_menu_idx = (k - '1');
                     enter_mode(k_carousel[s_menu_idx].mode);
                 }
@@ -854,6 +930,35 @@ void loop() {
             } else if(s_phantom_sub == 2) {
                 if(k == '+' || k == '=') { if(s_sniffer_ch < GHOST_ISM_MAX_CH) s_sniffer_ch++; ghost_phantom_sniffer_enter(&s_node.radio, s_sniffer_ch, GHOST_RATE_1MBPS, false); s_dirty = true; }
                 else if(k == '-') { if(s_sniffer_ch > GHOST_ISM_MIN_CH) s_sniffer_ch--; ghost_phantom_sniffer_enter(&s_node.radio, s_sniffer_ch, GHOST_RATE_1MBPS, false); s_dirty = true; }
+            }
+        } else if(s_mode == MODE_SUBGHZ) {
+            if(st.enter) {
+                s_cc_ok = false;
+                enter_mode(MODE_SUBGHZ);
+            } else if(!st.word.empty() && s_cc_ok) {
+                char k = st.word[0];
+                if(k == 'b') {
+                    s_sub_band = (ghost_subghz_band_t)((s_sub_band + 1) % GHOST_SUB_BAND_COUNT);
+                    ghost_cc1101_set_freq_hz(&s_cc, ghost_cc1101_band_center_hz(s_sub_band));
+                    s_last_sub_ms = 0;
+                    s_dirty = true;
+                } else if(k == 'p') {
+                    ghost_frame_t f = {};
+                    f.version = GHOST_PROTO_VERSION;
+                    f.flags = GHOST_FLAG_BROADCAST;
+                    f.msg_type = GHOST_MSG_CHAT;
+                    f.src_id = k_node_id;
+                    f.dst_id = GHOST_ADDR_BROADCAST;
+                    f.seq_nonce = s_node.next_seq++;
+                    f.payload_len = 10;
+                    memcpy(f.payload, "ARGUS-SUBG", 10);
+                    uint8_t wire[GHOST_FRAME_SIZE];
+                    ghost_frame_seal(&s_node.room, &f, wire);
+                    bool ok = ghost_cc1101_tx_frame(&s_cc, wire);
+                    s_sub_status = ok ? "SubG TX OK!" : "SubG TX ERR";
+                    M5Cardputer.Speaker.tone(ok ? 1480 : 320, 45);
+                    s_dirty = true;
+                }
             }
         } else if(s_mode == MODE_SELFTEST && st.enter) {
             enter_mode(MODE_SELFTEST);
