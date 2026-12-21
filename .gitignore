@@ -6,6 +6,10 @@ build/
 *.elf
 *.fap
 
+# Keep packaged Web Flasher binaries under docs/firmware/
+!docs/firmware/*.bin
+!docs/firmware/*.fap
+
 # Python
 __pycache__/
 *.py[cod]

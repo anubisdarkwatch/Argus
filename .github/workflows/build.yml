@@ -1,0 +1,53 @@
+name: Build Argus Firmware & Tests
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  python-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run Argus protocol & 6-module virtual mesh tests
+        run: python linux/cardputer_zero/tests/test_protocol_parity.py
+
+  build-flipper-fap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install ufbt and build argus.fap
+        run: |
+          pip install ufbt
+          cd firmware/flipper_zero
+          ufbt
+      - name: Upload argus.fap artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: argus-flipper-zero-fap
+          path: firmware/flipper_zero/dist/*.fap
+
+  build-cardputer-adv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install PlatformIO and build Cardputer ADV firmware
+        run: |
+          pip install platformio
+          cd firmware/cardputer_adv
+          pio run
+      - name: Upload Cardputer ADV .bin artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: argus-cardputer-adv-bin
+          path: firmware/cardputer_adv/.pio/build/cardputer-adv/firmware.bin

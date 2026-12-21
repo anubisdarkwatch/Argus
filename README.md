@@ -4,7 +4,8 @@
 
 <p align="center">
   <strong>Flipper Zero · M5Stack Cardputer ADV · M5Stack Cardputer Zero</strong><br/>
-  Built for the Rabbit Labs 5V nRF24 MiniBoard — powered by one shared C99 core (<code>core/libghost</code>) and a byte-exact Python port.
+  Built for the Rabbit Labs 5V nRF24 MiniBoard (+ optional CC1101 Sub-GHz) — powered by one shared C99 core (<code>core/libghost</code>) and a byte-exact Python port.<br/><br/>
+  <a href="https://anubisdarkwatch.github.io/Argus/"><strong>⚡ Open Argus Web Flasher &amp; Download Hub</strong></a>
 </p>
 
 ---

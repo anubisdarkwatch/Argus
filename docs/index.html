@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Argus 2.4G — Web Flasher &amp; Download Hub</title>
+  <link rel="icon" type="image/png" href="argus_icon.png" />
+  <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+  <style>
+    :root {
+      --bg: #07080f;
+      --card: #101322;
+      --card-border: #232846;
+      --text: #eef2ff;
+      --muted: #98a2c3;
+      --cyan: #00e5ff;
+      --purple: #a855f7;
+      --green: #22c55e;
+      --orange: #fb923c;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background:
+        radial-gradient(circle at 20% 0%, rgba(168, 85, 247, 0.16), transparent 45%),
+        radial-gradient(circle at 80% 10%, rgba(0, 229, 255, 0.12), transparent 45%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 28px 20px 64px; }
+    .hero { text-align: center; margin-bottom: 34px; }
+    .hero img {
+      width: 100%;
+      max-width: 780px;
+      border-radius: 16px;
+      border: 1px solid rgba(0, 229, 255, 0.25);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), 0 0 40px rgba(168, 85, 247, 0.16);
+    }
+    .tagline {
+      margin-top: 16px;
+      color: var(--muted);
+      font-size: 1.05rem;
+      max-width: 720px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      margin-top: 16px;
+    }
+    .badge {
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+    }
+    .badge.ok { border-color: rgba(34, 197, 94, 0.45); color: #86efac; }
+    .badge.dual { border-color: rgba(0, 229, 255, 0.45); color: var(--cyan); }
+
+    h2 {
+      font-size: 1.25rem;
+      margin: 36px 0 16px;
+      letter-spacing: 0.02em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    h2::before {
+      content: "";
+      width: 4px;
+      height: 18px;
+      border-radius: 2px;
+      background: linear-gradient(180deg, var(--purple), var(--cyan));
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 18px;
+    }
+    .card {
+      background: linear-gradient(180deg, rgba(22, 26, 46, 0.92), rgba(14, 17, 30, 0.96));
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card.featured {
+      border-color: rgba(0, 229, 255, 0.45);
+      box-shadow: 0 0 28px rgba(0, 229, 255, 0.08);
+    }
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .card-title { font-size: 1.12rem; font-weight: 700; }
+    .chip {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(168, 85, 247, 0.18);
+      color: #d8b4fe;
+      border: 1px solid rgba(168, 85, 247, 0.35);
+    }
+    .card p { font-size: 0.9rem; color: var(--muted); }
+    .steps {
+      font-size: 0.84rem;
+      color: #cbd5e1;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; padding-top: 6px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: 9px;
+      font-weight: 600;
+      font-size: 0.88rem;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--purple), #06b6d4);
+      color: #fff;
+      box-shadow: 0 6px 20px rgba(0, 229, 255, 0.22);
+    }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      border-color: var(--card-border);
+    }
+    .btn-secondary:hover { border-color: var(--cyan); }
+
+    esp-web-install-button {
+      --esp-tools-button-color: #9333ea;
+      --esp-tools-button-text-color: #ffffff;
+      --esp-tools-button-border-radius: 9px;
+    }
+    .unsupported-note {
+      font-size: 0.8rem;
+      color: var(--orange);
+      padding: 8px 10px;
+      background: rgba(251, 146, 60, 0.08);
+      border: 1px solid rgba(251, 146, 60, 0.3);
+      border-radius: 8px;
+    }
+
+    pre {
+      background: #080a14;
+      border: 1px solid var(--card-border);
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 0.78rem;
+      color: #a5f3fc;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .modules {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+      gap: 12px;
+    }
+    .mod {
+      background: rgba(16, 19, 34, 0.82);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .mod h3 { font-size: 0.95rem; color: var(--cyan); margin-bottom: 4px; }
+    .mod p { font-size: 0.83rem; color: var(--muted); }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      background: rgba(16, 19, 34, 0.82);
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--card-border);
+    }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--card-border); }
+    th { background: rgba(168, 85, 247, 0.14); color: #e9d5ff; font-weight: 600; }
+    tr:last-child td { border-bottom: none; }
+    code { color: #67e8f9; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.85em; }
+
+    footer {
+      margin-top: 48px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.84rem;
+    }
+    footer a { color: var(--cyan); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <img src="argus_banner.png" alt="Argus 2.4G RF Multi-Tool" />
+      <p class="tagline">
+        Cross-platform <strong>2.4 GHz (nRF24L01+)</strong> &amp; <strong>Sub-GHz (CC1101)</strong> RF multi-tool built for the
+        <strong>Rabbit Labs 5V nRF24 MiniBoard</strong> across Flipper Zero, Cardputer ADV, and Cardputer Zero.
+      </p>
+      <div class="badges">
+        <span class="badge ok">Flipper Zero Verified</span>
+        <span class="badge ok">Cardputer ADV Verified</span>
+        <span class="badge ok">Cardputer Zero Verified</span>
+        <span class="badge dual">Dual-Band nRF24 + CC1101</span>
+      </div>
+    </header>
+
+    <h2>Install &amp; Flash</h2>
+    <div class="grid-3">
+      <!-- 1. Cardputer ADV -->
+      <section class="card featured">
+        <div class="card-head">
+          <div class="card-title">M5Stack Cardputer ADV</div>
+          <span class="chip">ESP32-S3</span>
+        </div>
+        <p>
+          Includes the Nano Banana <strong>Argus Eye</strong> boot splash, 8-card Big Carousel,
+          automatic <code>CSN</code>/<code>CE</code> + CC1101 detection, and BMI270 IMU Air-Mouse.
+        </p>
+        <ol class="steps">
+          <li>Unplug USB-C and flip power <strong>OFF</strong>.</li>
+          <li>Hold <strong>G0 (BTN 0)</strong> while plugging USB-C in (screen stays black).</li>
+          <li>Click <strong>Flash via USB</strong> below (Chrome / Edge) and pick the COM port.</li>
+        </ol>
+        <div class="btn-row">
+          <esp-web-install-button manifest="firmware/manifest.json">
+            <button slot="activate" class="btn btn-primary">Flash via USB (v0.4.0)</button>
+            <span slot="unsupported" class="unsupported-note">
+              WebSerial requires desktop Chrome or Edge — or grab the M5Launcher <code>.bin</code> below.
+            </span>
+            <span slot="not-allowed" class="unsupported-note">
+              WebSerial requires HTTPS (GitHub Pages).
+            </span>
+          </esp-web-install-button>
+          <a class="btn btn-secondary" href="firmware/firmware.bin" download="argus-cardputer-adv.bin">
+            Download M5Launcher .bin
+          </a>
+        </div>
+      </section>
+
+      <!-- 2. Flipper Zero -->
+      <section class="card">
+        <div class="card-head">
+          <div class="card-title">Flipper Zero</div>
+          <span class="chip">Official FAP</span>
+        </div>
+        <p>
+          Plug the <strong>Rabbit Labs 5V MiniBoard</strong> straight into Pins 1–8. Argus auto-enables
+          the 5V OTG rail on launch and cleanly disables it on exit.
+        </p>
+        <pre id="cmd-flipper">pip install ufbt
+git clone https://github.com/anubisdarkwatch/Argus.git
+cd Argus/firmware/flipper_zero
+ufbt launch</pre>
+        <div class="btn-row">
+          <button class="btn btn-secondary" onclick="copyText('cmd-flipper', this)">Copy ufbt Command</button>
+          <a class="btn btn-secondary" href="https://github.com/anubisdarkwatch/Argus/actions" target="_blank" rel="noopener">
+            CI .fap Builds
+          </a>
+        </div>
+      </section>
+
+      <!-- 3. Cardputer Zero -->
+      <section class="card">
+        <div class="card-head">
+          <div class="card-title">M5Stack Cardputer Zero</div>
+          <span class="chip">RPi CM0 Linux</span>
+        </div>
+        <p>
+          320×170 Pygame Splash &amp; 8-card Carousel, <code>APPLaunch</code> Eye icon,
+          auto <code>5VOUT</code> via M5IOE1 (<code>0x4F</code>), 8MP Camera Pocket Fax, and SQLite Dead-Drop.
+        </p>
+        <pre id="cmd-zero">git clone https://github.com/anubisdarkwatch/Argus.git
+cd Argus
+bash scripts/install_zero.sh</pre>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="copyText('cmd-zero', this)">Copy Install Command</button>
+          <a class="btn btn-secondary" href="https://github.com/anubisdarkwatch/Argus/blob/main/docs/WIRING.md" target="_blank" rel="noopener">
+            Wiring Guide
+          </a>
+        </div>
+      </section>
+    </div>
+
+    <h2>All 8 Modules Included</h2>
+    <div class="modules">
+      <div class="mod"><h3>1. Encrypted Pager</h3><p>Clockless 16-channel FHSS text chat (ChaCha20 + SipHash), 32 kbps IMA-ADPCM PTT voice, and SQLite Dead-Drop sync.</p></div>
+      <div class="mod"><h3>2. AirBridge Turret</h3><p>Trigger Flipper vibro/LED, battery telemetry, PC0/PC1 GPIO, NEC IR, and USB HID cursor via Cardputer IMU tilt.</p></div>
+      <div class="mod"><h3>3. Pocket Fax &amp; StreetPass</h3><p>Beam 128×64 1-bit dithered photos (8MP Zero camera or doodles) in 64 packets plus Con calling-card badges.</p></div>
+      <div class="mod"><h3>4. RF Geiger &amp; Foxhunt</h3><p>Live 16-bin 2.4 GHz RPD spectrum sonifier plus 4-power (-18/-12/-6/0 dBm) hot-or-cold proximity radar.</p></div>
+      <div class="mod"><h3>5. AirSynth Jam Rig</h3><p>Sub-millisecond 2.4 GHz wireless QWERTY synth, Flipper D-pad drum pad, and BMI270 tilt modulation.</p></div>
+      <div class="mod"><h3>6. Phantom 2.4G Deck</h3><p>MiLight RGBW bulbs, XN297 Bayang micro-drone IMU flight, and Travis Goodspeed raw 2.4 GHz sniffer.</p></div>
+      <div class="mod"><h3>7. HW Self-Test</h3><p>Single-board Rabbit Labs 5V SPI register/address/power probe plus live 16-hop FHSS RPD bars.</p></div>
+      <div class="mod"><h3>8. Sub-GHz (CC1101)</h3><p>Auto-detects an optional CC1101 on SPI for calibrated dBm spectrum scanning (315/433/868/915 MHz) and long-range beacons.</p></div>
+    </div>
+
+    <h2>Hardware Quick Reference (Rabbit Labs 5V MiniBoard)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Device</th>
+          <th>5V Power</th>
+          <th>SPI Bus</th>
+          <th>CSN / CE</th>
+          <th>Optional CC1101</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Flipper Zero</strong></td>
+          <td>Pin 1 (auto OTG)</td>
+          <td>A7 / A6 / B3</td>
+          <td><code>A4</code> / <code>B2</code></td>
+          <td>Built-in Sub-GHz</td>
+        </tr>
+        <tr>
+          <td><strong>Cardputer ADV</strong></td>
+          <td>EXT Pin 6 (5VOUT)</td>
+          <td>G14 / G39 / G40</td>
+          <td>Auto-detected (<code>G5</code> / <code>G6</code> on Cap)</td>
+          <td>Auto-detected on free EXT GPIO</td>
+        </tr>
+        <tr>
+          <td><strong>Cardputer Zero</strong></td>
+          <td>EXT Pin 6 (auto M5IOE1)</td>
+          <td>SPI0 (G10/G9/G11)</td>
+          <td><code>spidev0.1</code> / <code>GPIO 22</code></td>
+          <td>Auto-detected on free <code>/dev/spidev*</code></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <footer>
+      <a href="https://github.com/anubisdarkwatch/Argus" target="_blank" rel="noopener">GitHub Repository</a>
+      &nbsp;·&nbsp;
+      <a href="https://github.com/anubisdarkwatch/Argus/blob/main/docs/PROTOCOL.md" target="_blank" rel="noopener">Protocol Spec</a>
+      &nbsp;·&nbsp;
+      <a href="https://github.com/anubisdarkwatch/Argus/blob/main/docs/WIRING.md" target="_blank" rel="noopener">Full Wiring Guide</a>
+    </footer>
+  </div>
+
+  <script>
+    function copyText(id, btn) {
+      const text = document.getElementById(id).innerText;
+      navigator.clipboard.writeText(text).then(() => {
+        const orig = btn.innerText;
+        btn.innerText = "Copied!";
+        setTimeout(() => { btn.innerText = orig; }, 1600);
+      });
+    }
+  </script>
+</body>
+</html>
