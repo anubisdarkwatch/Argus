@@ -21,18 +21,18 @@ static void cc_write_reg(ghost_cc1101_t* dev, uint8_t addr, uint8_t val) {
 }
 
 static void cc_write_burst(ghost_cc1101_t* dev, uint8_t addr, const uint8_t* data, size_t len) {
-    uint8_t tx[34];
-    uint8_t rx[34];
-    if(len > 33u) len = 33u;
+    uint8_t tx[36];
+    uint8_t rx[36];
+    if(len > 35u) len = 35u;
     tx[0] = (uint8_t)((addr & 0x3Fu) | 0x40u);
     memcpy(tx + 1, data, len);
     dev->hal.spi_xfer(dev->hal.ctx, tx, rx, len + 1u);
 }
 
 static void cc_read_burst(ghost_cc1101_t* dev, uint8_t addr, uint8_t* data, size_t len) {
-    uint8_t tx[34];
-    uint8_t rx[34];
-    if(len > 33u) len = 33u;
+    uint8_t tx[36];
+    uint8_t rx[36];
+    if(len > 35u) len = 35u;
     tx[0] = (uint8_t)((addr & 0x3Fu) | 0xC0u);
     memset(tx + 1, 0x00, len);
     dev->hal.spi_xfer(dev->hal.ctx, tx, rx, len + 1u);
@@ -193,6 +193,7 @@ bool ghost_cc1101_rx_frame(ghost_cc1101_t* dev, uint8_t out_wire[GHOST_FRAME_SIZ
     if((rxbytes & 0x7Fu) < (GHOST_FRAME_SIZE + 2u)) return false;
 
     uint8_t buf[GHOST_FRAME_SIZE + 2u];
+    memset(buf, 0, sizeof(buf));
     cc_read_burst(dev, CC1101_REG_FIFO, buf, GHOST_FRAME_SIZE + 2u);
     bool crc_ok = (buf[GHOST_FRAME_SIZE + 1u] & 0x80u) != 0u;
     if(out_rssi_dbm) *out_rssi_dbm = raw_rssi_to_dbm(buf[GHOST_FRAME_SIZE]);

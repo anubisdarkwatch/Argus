@@ -483,6 +483,9 @@ static void handle_input(GhostSuiteApp* app, const InputEvent* ev) {
     }
 
     switch(app->mode) {
+        case ModeSplash:
+            break;
+
         case ModeMenu:
             if(ev->key == InputKeyUp) {
                 app->menu_idx = (app->menu_idx == 0) ? (MENU_ITEM_COUNT - 1) : (app->menu_idx - 1);
