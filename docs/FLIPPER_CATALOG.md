@@ -37,9 +37,9 @@ Flipper's catalog reviewers require **unaltered screenshots captured directly wi
    changelog: "@./CHANGELOG.md"
    screenshots:
      - screenshots/01_splash.png
-     - screenshots/02_menu.png
+     - screenshots/02_send.png
      - screenshots/03_geiger.png
-     - screenshots/04_selftest.png
+     - screenshots/04_fax.png
    ```
 
 ## Step 3: Validate Locally & Open the Pull Request
